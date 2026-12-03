@@ -1,7 +1,23 @@
 import React, {useState, useEffect, useMemo} from 'react';
 import {Avatar, ago, avg, fmt, fresh, short, shortDate, toast, usePref, yt} from '../shared.jsx';
+import {createPortal} from 'react-dom';
 
 // ---------- rankings ----------
+// GitHub-style guard: deleting a category wipes its budgets, searches and ranking history, so the name must be typed first.
+function DeleteCategory({cat, onCancel, onConfirm}) {
+  const [txt, setTxt] = useState('');
+  const ok = txt.trim() === cat.name;
+  useEffect(() => { const k = e => e.key === 'Escape' && onCancel(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onCancel]);
+  return createPortal(<div className="del-back" onClick={onCancel}>
+    <div className="del-dlg" role="dialog" aria-modal="true" aria-labelledby="del-h" onClick={e => e.stopPropagation()}>
+      <h3 id="del-h">Delete {cat.name}?</h3>
+      <div className="del-warn">This deletes every budget, search and ranking check in <b>{cat.name}</b>. The history can only be brought back from a backup.</div>
+      <div className="small">To confirm, type <b>{cat.name}</b> below</div>
+      <input autoFocus value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && ok && onConfirm()} aria-label="Category name"/>
+      <div className="del-btns"><button className="btn" onClick={onCancel}>Cancel</button>
+        <button className="btn del-go" disabled={!ok} onClick={onConfirm}>Delete this category</button></div>
+    </div></div>, document.body);
+}
 const rankClass = r => r == null ? 'rk-none' : r === 1 ? 'rk-top' : r <= 3 ? 'rk-mid' : 'rk-low';   // #1 glowing green, #2–3 yellow, #4+ glowing red
 
 const rankText = q => q.error ? 'Check failed' : !q.ts ? 'Not checked' : q.rank ? '#'+q.rank : 'Not found';
@@ -119,6 +135,7 @@ function Rankings({data, own, call, setNotice, undo}) {
   const chan = own.find(o => o.id === chanPick) ?? own.find(o => rk.categories.some(c => c.channel === o.id)) ?? own[0];
   const cats = rk.categories.filter(c => c.channel === chan?.id);
   const [catId, setCatId] = useState(cats[0]?.id);
+  const [delCat, setDelCat] = useState(null);
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -202,7 +219,9 @@ function Rankings({data, own, call, setNotice, undo}) {
       </table></div>
       {editing === 'new' && <SubEditor category={cat.id} onSave={saveSub} onCancel={() => setEditing(null)}/>}
       <div className="row card-foot"><button className="link-btn" onClick={() => setEditing('new')}>+ Add budget</button>
-        <button className="link-btn danger" onClick={() => { setCatId(null); undo('cat:'+cat.id, 'Deleted the '+cat.name+' category', () => call('/api/rankings/categories/'+cat.id, {method:'DELETE'})); }}>Delete category</button></div>
+        <button className="link-btn danger" onClick={() => setDelCat(cat)}>Delete category</button></div>
+      {delCat && <DeleteCategory cat={delCat} onCancel={() => setDelCat(null)}
+        onConfirm={() => { const c = delCat; setDelCat(null); setCatId(null); undo('cat:'+c.id, 'Deleted the '+c.name+' category', () => call('/api/rankings/categories/'+c.id, {method:'DELETE'})); }}/>}
     </section> : <section className="card"><div className="spark-empty">No categories for {chan?.name} yet. Press “+ Category for {chan?.name}” to start tracking its search rankings.</div></section>}
     <RivalBoard rivals={rk.watchdog.rivals}/>
     <WatchdogPanel wd={rk.watchdog} rk={rk} cat={cat} call={call} busy={!!man || !!w.pausedUntil}/>

@@ -1507,3 +1507,13 @@ main:has(.tlayout){max-width:1760px}
 .rs-allav{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel-2))}
 .rk-chan:disabled{opacity:.6;cursor:default;transform:none}
 .rs-chans{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.rs-chans .rk-chan{padding:10px 12px;gap:10px}
+
+/* delete-category confirm dialog */
+.del-back{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:1000}
+.del-dlg{background:var(--panel,#1b1b1f);border:1px solid var(--line,#333);border-radius:14px;padding:20px 22px;width:min(440px,92vw);display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.del-dlg h3{margin:0}
+.del-warn{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.4);border-radius:8px;padding:10px 12px;font-size:13px}
+.del-dlg input{padding:8px 10px;border-radius:8px;border:1px solid var(--line,#444);background:transparent;color:inherit}
+.del-btns{display:flex;justify-content:flex-end;gap:8px}
+.btn.del-go{background:#da3633;color:#fff;border-color:#da3633}
+.btn.del-go:disabled{opacity:.45;cursor:not-allowed}
