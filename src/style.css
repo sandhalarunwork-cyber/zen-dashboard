@@ -1552,3 +1552,4 @@ main:has(.tlayout){max-width:1760px}
 .ustrip i.hot{background:color-mix(in srgb,var(--c) 60%,transparent)}
 .ms-track{width:64px;height:6px;background:color-mix(in srgb,var(--muted) 18%,transparent)}
 .ms-track i{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,transparent),var(--c));box-shadow:0 0 8px color-mix(in srgb,var(--c) 45%,transparent)}
+.avatar,img.avatar,.cc-head img,.rk-chan img{border-radius:50%;corner-shape:round}
