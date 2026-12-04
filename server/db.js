@@ -172,12 +172,17 @@ for (const sql of [
 
 export const OWN = [
   {path: '@techum', name: 'Techum', color: '#ff5c57'},
+  {path: '@techumtelugu', name: 'Techum Telugu', color: '#f5c542'},   // Telugu audience: see server/locale.js
   {path: '@10tech_official', name: '10 Tech', color: '#4c9dff'},
-  {path: '@tentechhome', name: 'Ten Tech Home', color: '#3ccf8e'},
-  {path: '@techumtelugu', name: 'Techum Telugu', color: '#f5c542'}   // Telugu audience: see server/locale.js
+  {path: '@tentechhome', name: 'Ten Tech Home', color: '#3ccf8e'}
 ];
 const insertOwn = db.prepare(`INSERT OR IGNORE INTO channels (path, kind, name, color, position) VALUES (?, 'own', ?, ?, ?)`);
 OWN.forEach((c, i) => insertOwn.run(c.path, c.name, c.color, i));
+// Techum Telugu was first added last; move it to 2nd place (once: afterwards its position is already 1).
+if ((db.prepare(`SELECT position FROM channels WHERE path='@techumtelugu'`).get()?.position ?? 1) > 1) {
+  const setPos = db.prepare(`UPDATE channels SET position=? WHERE path=? AND kind='own'`);
+  OWN.forEach((c, i) => setPos.run(i, c.path));
+}
 // Competitors added before per-channel tracking existed: attach them to the first channel.
 db.exec(`INSERT OR IGNORE INTO rivals (own, competitor)
   SELECT (SELECT id FROM channels WHERE kind='own' ORDER BY position LIMIT 1), id FROM channels
