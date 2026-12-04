@@ -1553,3 +1553,19 @@ main:has(.tlayout){max-width:1760px}
 .ms-track{width:64px;height:6px;background:color-mix(in srgb,var(--muted) 18%,transparent)}
 .ms-track i{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,transparent),var(--c));box-shadow:0 0 8px color-mix(in srgb,var(--c) 45%,transparent)}
 .avatar,img.avatar,.cc-head img,.rk-chan img{border-radius:50%;corner-shape:round}
+
+/* ===== HIG review fixes (Dec 2026) — START =====
+   Reversible: delete everything between START and END (or `git revert` the commit) to go back.
+   1. Contrast: white text sits on a darker red (#d92d24, ~4.6:1) on buttons and badges.
+   2. One red, one meaning: declines use orange, the current page is a neutral highlight.
+   3. Controls at least 28px tall. */
+:root{--accent-fill:#d92d24}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--down:#ff8a3d}}
+:root[data-theme=dark]{--down:#ff8a3d}
+.btn.primary,.count.hot,span.bell{background:var(--accent-fill);border-color:var(--accent-fill)}
+.nav-item[aria-current=page]{background:var(--panel-2);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.nav-item[aria-current=page] .nav-icon{color:var(--accent)}
+.nav-item[aria-current=page] .count:not(.hot),.nav-item[aria-current=page] .fresh{color:var(--text)}
+main button,.topbar button,.btn{min-height:28px}
+.link-btn{display:inline-flex;align-items:center;min-height:28px}
+/* ===== HIG review fixes — END ===== */
