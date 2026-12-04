@@ -1,15 +1,14 @@
 import React, {useState, useEffect, useMemo, lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/inter';
-import '@fontsource-variable/schibsted-grotesk';
 import './style.css';
-import './broadcast.css';   // optional 'Broadcast' look, only active with html.bc
+import './refined.css';   // the default look; Settings › Display › Classic look turns it off
 import {Icon, Logo} from './icons.jsx';
 import {installGlass} from './glass.js';
 import {installSeg} from './seg.js';
 import {NavSkeleton} from './skeletons.jsx';
 import {REMOTE, fetchSnapshot, nodeFetch, onChange, state as remoteState, signIn, signOut, refreshNodes} from './remote.js';
-import {Avatar, ConfirmHost, DAY, PageSkeleton, ToastHost, ago, api, applyDensity, applyLook, avatarAt, fmt, fresh, key, pref, reduceMotion, setPref, short, shortDate, thumbProps, toast, today, yt} from './shared.jsx';
+import {Avatar, ConfirmHost, DAY, PageSkeleton, ToastHost, ago, api, applyDensity, avatarAt, fmt, fresh, key, pref, reduceMotion, setPref, short, shortDate, thumbProps, toast, today, yt} from './shared.jsx';
 import {Overview} from './pages/overview.jsx';
 
 // Pages load when first opened. After a new deploy an old page file may be gone: reload once to get the new ones.
@@ -124,7 +123,9 @@ function OverviewRail({data, own, competitors, open, onRefresh, onSearch}) {
 }
 
 applyDensity(pref('compact', false));
-applyLook(pref('broadcast', false));
+// Refined look (src/refined.css) unless the classic one was chosen; the classic look keeps its glass effects.
+const REFINED = pref('look', 'refined') !== 'classic';
+document.documentElement.classList.toggle('rf', REFINED);
 
 const applyTheme = t => t ? document.documentElement.setAttribute('data-theme', t) : document.documentElement.removeAttribute('data-theme');
 
@@ -451,7 +452,7 @@ function App() {
   </div>;
 }
 
-installGlass();
+if (!REFINED) installGlass();
 installSeg();
 
 // Soft spotlight that follows the pointer over cards.

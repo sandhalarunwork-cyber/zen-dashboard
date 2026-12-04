@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useMemo} from 'react';
-import {SERVICE_INFO, ago, applyDensity, applyLook, ask, toast, usePref} from '../shared.jsx';
+import {SERVICE_INFO, ago, applyDensity, ask, toast, usePref} from '../shared.jsx';
 
 function DigestCard({cfg, connected, call}) {
   const [busy, setBusy] = useState(null);
@@ -18,12 +18,12 @@ function DigestCard({cfg, connected, call}) {
 
 function DisplayCard() {
   const [compactOn, setCompact] = usePref('compact', false);
-  const [bcOn, setBc] = usePref('broadcast', false);
+  const [look, setLook] = usePref('look', 'refined');
   return <section className="card">
     <div className="card-head"><div><h2>Display</h2><span className="muted">Compact mode tightens spacing to fit more on smaller screens</span></div>
       <label className="switch"><input type="checkbox" checked={compactOn} onChange={e => { setCompact(e.target.checked); applyDensity(e.target.checked); }}/><span/>Compact</label></div>
-    <div className="card-head"><div><h2>Broadcast look</h2><span className="muted">A quieter graphite theme with the latest thumbnails on top and one row per channel. Turn it off to go back to the original look.</span></div>
-      <label className="switch"><input type="checkbox" checked={bcOn} onChange={e => { setBc(e.target.checked); applyLook(e.target.checked); }}/><span/>Broadcast</label></div>
+    <div className="card-head"><div><h2>Classic look</h2><span className="muted">The earlier style with glass effects and glowing highlights. Reloads the page.</span></div>
+      <label className="switch"><input type="checkbox" checked={look === 'classic'} onChange={e => { setLook(e.target.checked ? 'classic' : 'refined'); location.reload(); }}/><span/>Classic</label></div>
     <p className="muted small" style={{margin:0}}>Shortcut: press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on Mac) anywhere to search.</p>
   </section>;
 }
