@@ -38,5 +38,14 @@ npm run autostart:uninstall
 ```
 The dashboard then runs at http://localhost:4173 whenever you're signed in. Logs go to `data/server.log`. If both a dev and an autostart server run, only one performs each hourly update.
 
+## Topics calendar (Google Sheet, read-only)
+The **Topics calendar** page looks up your topic names in the team's content calendar and shows each one's Live Date and Long Published status for the current month. The dashboard reads the sheet itself every 30 minutes through a Google service account that can only view:
+1. [Google Cloud Console](https://console.cloud.google.com/): create or pick a project, then **APIs & Services → Library → Google Sheets API → Enable**.
+2. **APIs & Services → Credentials → Create credentials → Service account** (no roles needed).
+3. Open it → **Keys → Add key → JSON**. Save the file as `data/google-service-account.json` (git-ignored; or set `GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`). Restart the dashboard.
+4. Share the sheet with the service account's email (shown on the page) as **Viewer**, then paste the sheet link on the page and press **Connect**.
+
+Every node that might run the sync needs the key file. Without it, an `.xlsx` download can still be uploaded by hand.
+
 ## Discord & Slack alerts
 Open **Settings** in the sidebar, paste a Discord or Slack incoming-webhook URL, save, and press **Send test**. You can pause each one and pick which alert types it receives. URLs are stored in `data/dashboard.db` and only shown masked. (`DISCORD_WEBHOOK_URL` still works as a fallback when nothing is saved.)

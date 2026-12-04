@@ -19,6 +19,7 @@ import {ideasWithDb, scoreWithDb, anglesWithDb, savedIdeas, saveIdea, removeIdea
 import {compare as researchCompare} from './research.js';
 import {brief as researchBrief} from './research-ai.js';   // topic-research AI brief (RESEARCH.md)   // topic-research (RESEARCH.md)
 import {thumbCreators, addThumbCreator, removeThumbCreator, thumbPrefs, saveThumbPrefs} from './thumbs.js';
+import {topicsData, saveTopics, saveRules, previewRules, connectSheet, syncNow, startTopicsSync, stopTopicsSync} from './topics.js';
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 export const INTERVAL = 60 * 60 * 1000;
@@ -205,6 +206,7 @@ export function startScheduler() {
   startMaintenance();
   startRankWorker(alert);
   startSnapshots(dashboard);   // a copy in the shared database for when no node is online
+  startTopicsSync();           // the Topics page's Google Sheet, every 30 minutes (server/topics.js)
   // Before a self-update restart: stop the background work and hand jobs back.
   onBeforeRestart(stopScheduler);
   // A YouTube page reader failing 3 times in a row (layout change, blocking) shows up in the dashboard's alert feed
@@ -251,7 +253,7 @@ async function maybeDigest() {
   markDigestSent();
 }
 
-export function stopScheduler() { clearTimeout(state.firstTimer); clearInterval(state.timer); stopRankWorker(); stopBackups(); stopMaintenance(); stopSync(); stopHeartbeat(); stopSnapshots(); }
+export function stopScheduler() { clearTimeout(state.firstTimer); clearInterval(state.timer); stopRankWorker(); stopBackups(); stopMaintenance(); stopSync(); stopHeartbeat(); stopSnapshots(); stopTopicsSync(); }
 
 // ---------- analytics ----------
 const snapAt = db.prepare(`SELECT subscribers s, total_views v, video_count n, ts FROM channel_snapshots WHERE channel=? AND ts<=? ORDER BY ts DESC LIMIT 1`);
@@ -559,6 +561,13 @@ const routes = compile([
   ['POST', '/api/thumbs/prefs', async ({body}) => saveThumbPrefs(await body())],   // POST: nodes before this version only allow GET/POST/DELETE across sites
   ['POST', '/api/thumbs/creators', async ({body}) => addThumbCreator((await body()).input)],
   ['DELETE', '/api/thumbs/creators/:id(UC[\\w-]{22})', ({params}) => removeThumbCreator(params.id)],
+  // Topics page (server/topics.js): your topic names looked up in the Google Sheet content calendar, per channel.
+  ['GET', '/api/topics', () => topicsData()],
+  ['POST', '/api/topics', async ({body}) => saveTopics(await body())],
+  ['POST', '/api/topics/rules', async ({body}) => saveRules(await body())],       // {channel, rule}
+  ['POST', '/api/topics/preview', async ({body}) => previewRules(await body())],  // {channel, rule}: not saved
+  ['POST', '/api/topics/source', async ({body}) => connectSheet(await body())],   // {url}; an empty url disconnects
+  ['POST', '/api/topics/sync', () => syncNow()],
   ['POST', '/api/competitors', async ({body}) => {
     const {input, own} = await body();
     const owner = db.prepare(`SELECT id, name FROM channels WHERE id=? AND kind='own'`).get(Number(own));
