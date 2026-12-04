@@ -255,6 +255,8 @@ function usePref(k, d) {
 }
 
 const applyDensity = on => document.documentElement.classList.toggle('compact', !!on);
+// Broadcast look (optional theme, src/broadcast.css): Settings › Display. Off = the original look.
+const applyLook = on => document.documentElement.classList.toggle('bc', !!on);
 
 // ---------- database health ----------
 const mb = n => n == null ? '—' : n >= 1e9 ? +(n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
@@ -375,4 +377,4 @@ const SERVICE_INFO = {
   slack: {name:'Slack', color:'#e01e5a', how:'api.slack.com/apps → Create App → Incoming Webhooks → Add New Webhook to Workspace → Copy'}
 };
 
-export {AlertList, Avatar, ChannelCard, ChannelSelect, ComparisonTable, ConfirmHost, DAY, Delta, Kpi, LaunchTracker, OutlierBadge, OutlierCard, PageSkeleton, SERVICE_INFO, ScoreChip, ToastHost, VideoList, ago, agoS, api, applyDensity, ask, avatarAt, avg, duration, fmt, fresh, key, mb, median, pref, projection, reduceMotion, setPref, short, shortDate, stats, thumbProps, toast, today, usePref, words, yt};
+export {UploadStrip, Milestone, applyLook, AlertList, Avatar, ChannelCard, ChannelSelect, ComparisonTable, ConfirmHost, DAY, Delta, Kpi, LaunchTracker, OutlierBadge, OutlierCard, PageSkeleton, SERVICE_INFO, ScoreChip, ToastHost, VideoList, ago, agoS, api, applyDensity, ask, avatarAt, avg, duration, fmt, fresh, key, mb, median, pref, projection, reduceMotion, setPref, short, shortDate, stats, thumbProps, toast, today, usePref, words, yt};
