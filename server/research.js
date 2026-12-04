@@ -6,6 +6,7 @@
 // Part of the topic-research feature: see RESEARCH.md for how to remove it.
 import {searchVideos, parseAge} from './youtube.js';
 import {explore, trending} from './gtrends.js';
+import {regionOf, countryOf, trendsGeoOf} from './locale.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const cache = new Map();
@@ -19,8 +20,8 @@ export const clean = q => String(q ?? '').toLowerCase().replace(/\s+/g, ' ').tri
 export const tokens = q => clean(q).split(/[^\p{L}\p{N}]+/u).filter(t => t.length >= 3 || /^\d+$/.test(t));
 
 // ---------- autocomplete ----------
-async function complete(q, gl) {
-  const r = await fetch(`https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=en-IN&gl=${gl}&q=${encodeURIComponent(q)}`, {headers: {'user-agent': UA}, signal: AbortSignal.timeout(6000)});
+async function complete(q, gl, hl = 'en-IN') {
+  const r = await fetch(`https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=${hl}&gl=${gl}&q=${encodeURIComponent(q)}`, {headers: {'user-agent': UA}, signal: AbortSignal.timeout(6000)});
   if (!r.ok) return [];
   const d = await r.json().catch(() => null);
   return Array.isArray(d?.[1]) ? d[1].map(clean) : [];
@@ -31,12 +32,14 @@ const FOREIGN = new RegExp('\\b(' + ['pakistan', 'pak', 'pakistani', 'bangladesh
   'usa', 'us', 'america', 'uk', 'canada', 'australia', 'philippines', 'nigeria', 'kenya', 'malaysia', 'indonesia', 'singapore', 'egypt', 'europe', 'germany', 'japan', 'china',
   'pkr', 'taka', 'bdt', 'npr', 'aed', 'dirham', 'dollars?', 'usd', 'riyal', 'urdu', 'bangla'].join('|') + ')\\b|\\$', 'i');
 export const suggest = (seed, geo = 'IN') => cached('s' + geo + seed, 6 * 36e5, async () => {
-  const gl = (geo || 'IN').toLowerCase();
+  const gl = countryOf(geo).toLowerCase(), reg = regionOf(geo), hl = reg ? reg.hl + '-IN' : 'en-IN';
   const probes = [seed, ...'abcdefghijklmnopqrstuvwxyz'.split('').map(c => seed + ' ' + c),
-    ...['best', 'how to', 'why', 'is', 'which'].map(w => w + ' ' + seed), seed + ' vs', seed + ' for'];
+    ...['best', 'how to', 'why', 'is', 'which'].map(w => w + ' ' + seed), seed + ' vs', seed + ' for',
+    // regional audience: what people type with the language added ("… telugu", "… in telugu")
+    ...(reg ? [seed + ' ' + reg.keyword, seed + ' in ' + reg.keyword, reg.keyword + ' ' + seed, 'best ' + seed + ' ' + reg.keyword, seed + ' review ' + reg.keyword] : [])];
   const out = new Map();   // phrase -> rank (earlier probe and position = more common)
   for (let i = 0; i < probes.length; i += 8) {   // a few at a time, to stay polite
-    const lists = await Promise.all(probes.slice(i, i + 8).map(p => complete(p, gl).catch(() => [])));
+    const lists = await Promise.all(probes.slice(i, i + 8).map(p => complete(p, gl, hl).catch(() => [])));
     lists.forEach((l, j) => l.forEach((s, k) => { if (s !== seed && !out.has(s)) out.set(s, (i + j) * 10 + k); }));
   }
   return [...out].sort((a, b) => a[1] - b[1]).map(([s]) => s).filter(s => !FOREIGN.test(s));
@@ -49,8 +52,8 @@ export async function ideas(seed, geo = 'IN') {
   const words = tokens(seed);
   const [ac, tr, now] = await Promise.allSettled([
     suggest(seed, geo),
-    explore({q: seed, geo, prop: 'youtube', time: 'today 12-m'}),
-    trending({geo: geo || 'IN'}),
+    explore({q: seed, geo: trendsGeoOf(geo), prop: 'youtube', time: 'today 12-m'}),
+    trending({geo: countryOf(geo)}),
   ]);
   const list = new Map();
   const add = (query, source, extra = {}) => {
@@ -87,7 +90,7 @@ export const score = (q, geo = 'IN') => cached('c' + geo + clean(q), 6 * 36e5, a
   if (!q) throw Object.assign(new Error('Enter a topic.'), {status: 400});
   // YouTube now and then serves a stripped results page: try the search once more before giving up.
   const search = () => searchVideos(q).catch(async () => { await new Promise(r => setTimeout(r, 1500)); return searchVideos(q); });
-  const [sr, tr] = await Promise.allSettled([search(), explore({q, geo, prop: 'youtube', time: 'today 12-m'})]);
+  const [sr, tr] = await Promise.allSettled([search(), explore({q, geo: trendsGeoOf(geo), prop: 'youtube', time: 'today 12-m'})]);
   if (sr.status === 'rejected') throw Object.assign(new Error('Could not read YouTube search: ' + sr.reason.message), {status: 502});
   const now = Date.now();
   const results = sr.value.slice(0, 20).map((v, i) => {
@@ -141,7 +144,7 @@ const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(
 export async function compare(list, geo = 'IN') {
   const qs = [...new Set((Array.isArray(list) ? list : String(list ?? '').split(',')).map(clean).filter(Boolean))].slice(0, 5);
   if (qs.length < 2) throw Object.assign(new Error('Pick at least 2 topics to compare.'), {status: 400});
-  const [tr, ...cards] = await Promise.allSettled([explore({q: qs.join(','), geo, prop: 'youtube', time: 'today 12-m'}), ...qs.map(q => score(q, geo))]);
+  const [tr, ...cards] = await Promise.allSettled([explore({q: qs.join(','), geo: trendsGeoOf(geo), prop: 'youtube', time: 'today 12-m'}), ...qs.map(q => score(q, geo))]);
   return {geo, fetched: new Date().toISOString(), topics: qs,
     trends: tr.status === 'fulfilled' ? {points: tr.value.points, averages: tr.value.averages} : null, trendsError: tr.status === 'rejected' ? tr.reason.message : null,
     cards: cards.map((c, i) => c.status === 'fulfilled' ? {q: qs[i], total: c.value.total, verdict: c.value.verdict, parts: c.value.parts, top: c.value.results.slice(0, 4)} : {q: qs[i], error: c.reason.message})};

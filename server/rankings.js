@@ -82,6 +82,22 @@ if (!db.prepare(`SELECT count(*) n FROM rank_categories`).get().n) {
   });
 }
 
+// Seed: Telugu laptop/phone budgets for Techum Telugu (its viewers search with "telugu" added).
+{
+  const tt = db.prepare(`SELECT id FROM channels WHERE path='@techumtelugu'`).get()?.id;
+  if (tt && !db.prepare(`SELECT count(*) n FROM rank_categories WHERE channel=?`).get(tt).n) tx(() => {
+    for (const [name, item, budgets] of [['Laptop', 'laptop', [30, 40, 50, 60, 70]], ['Smartphone', 'phone', [10, 15, 20, 25, 30]]]) {
+      const cat = db.prepare(`INSERT INTO rank_categories (name, channel) VALUES (?, ?)`).run(name, tt).lastInsertRowid;
+      budgets.forEach((k, i) => {
+        const n = k * 1000;
+        const sub = db.prepare(`INSERT INTO rank_subcategories (category, name, position) VALUES (?,?,?)`).run(cat, `Under ₹${k}K`, i).lastInsertRowid;
+        [`best ${item} under ${n} telugu`, `${item} under ${n} in telugu`, `best ${item} under ${k}k telugu`, `${item} under ${n} telugu {year}`]
+          .forEach((q, j) => db.prepare(`INSERT INTO rank_queries (sub, query, position) VALUES (?,?,?)`).run(sub, q, j));
+      });
+    }
+  });
+}
+
 // Earlier versions stored a literal year; switch those to the {year} placeholder.
 db.prepare(`UPDATE rank_queries SET query = replace(query, ?, '{year}') WHERE query LIKE ?`).run(String(new Date().getFullYear()), '%' + new Date().getFullYear() + '%');
 

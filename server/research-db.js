@@ -93,24 +93,25 @@ export const anglesWithDb = (q, geo) => angles(q, geo, onTopic(q).filter(v => v.
 // Stored in settings: research.picks = {[channel id | 'all']: {...}}, research.profile, research.feedback.
 import {gemini} from './research-ai.js';
 import {trending, explore} from './gtrends.js';
+import {channelRegion} from './locale.js';
 
 // Google Trends for our niches: rising and top YouTube searches in India over the last 3 months, one seed per
 // tracked ranking category (Laptop, Tablets, TWS…). Feeds the "trend" kind of pick.
-async function nicheTrends(ch) {
+async function nicheTrends(ch, geo = 'IN') {
   const cats = db.prepare(`SELECT DISTINCT name FROM rank_categories ${ch ? 'WHERE channel=?' : ''}`).all(...(ch ? [ch] : [])).map(r => r.name.toLowerCase());
   const seeds = (cats.length ? cats : ['laptop', 'smartphone', 'earbuds']).slice(0, 6);
   // one at a time with a short pause (Google Trends rate-limits bursts); each niche is kept 6 h
   const res = [];
   for (const q of seeds) {
-    const hit = nicheCache.get(q);
+    const hit = nicheCache.get(geo + q);
     if (hit && Date.now() - hit.at < 6 * 36e5) { res.push(hit.v); continue; }
-    const v = await explore({q, geo: 'IN', prop: 'youtube', time: 'today 3-m'}).then(d => {
+    const v = await explore({q, geo, prop: 'youtube', time: 'today 3-m'}).then(d => {
     const v = d.points.map(p => p.values[0]), half = v.length >> 1, avg = l => l.reduce((a, x) => a + x, 0) / Math.max(1, l.length);
     const a = avg(v.slice(0, half)), b = avg(v.slice(half));
     return {niche: q, interest_change_last_6_weeks: a ? Math.round((b - a) / a * 100) + '%' : 'n/a',
       rising_searches: d.rising.slice(0, 10).map(r => `${r.query} (${r.value})`), top_searches: d.top.slice(0, 6).map(r => r.query)};
     }).catch(() => null);
-    if (v) { nicheCache.set(q, {at: Date.now(), v}); res.push(v); }
+    if (v) { nicheCache.set(geo + q, {at: Date.now(), v}); res.push(v); }
     await new Promise(r => setTimeout(r, 1200));
   }
   return res;
@@ -120,7 +121,7 @@ const PICKS = 'research.picks', PROFILE = 'research.profile', FEEDBACK = 'resear
 const DAY = 864e5;
 const getJson = async (key, d) => { const v = (await remoteAll(`SELECT value FROM settings WHERE key=?`, [key]))[0]?.value; try { return v ? JSON.parse(v) : d; } catch { return d; } };
 const putJson = (key, v) => remoteRun(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, [key, JSON.stringify(v)]);
-const ownChannels = () => db.prepare(`SELECT id, name FROM channels WHERE kind='own' ORDER BY position`).all();
+const ownChannels = () => db.prepare(`SELECT id, name, path FROM channels WHERE kind='own' ORDER BY position`).all();
 const chKey = ch => /^\d+$/.test(String(ch ?? '')) ? String(ch) : 'all';
 
 // ----- profile -----
@@ -240,9 +241,10 @@ export function makePicks(channel, focus) {
   const want = focus ? {[focus]: [25, 8]} : MIX, kindList = Object.keys(KINDS).map(x => `"${x}"`).join(' | ');
   if (making.has(k)) return making.get(k);
   const job = (async () => {
+    const reg = ch ? channelRegion(ownChannels().find(c => c.id === ch)?.path) : null;   // e.g. Techum Telugu: Telugu states
     const [s, pipe, profile, feedback, tr] = await Promise.all([signals(ch), pipeline(ch), getJson(PROFILE, {}), getJson(FEEDBACK, []), trending({geo: 'IN'}).catch(() => null)]);
     const rk = !focus || focus === 'gap' ? ourRankings(ch) : [];   // rankings pull every idea towards gaps, so only for Mix / Ranking gaps
-    const nt = !focus || focus === 'trend' ? await nicheTrends(ch) : [];
+    const nt = !focus || focus === 'trend' ? await nicheTrends(ch, reg?.trendsGeo ?? 'IN') : [];
     const stored = (await getJson(PICKS, {}))[k];
     const history = [...new Set([...(stored?.picks ?? []).map(p => p.topic), ...(stored?.history ?? [])])].slice(0, 60);
     const own = ownChannels(), name = ch ? own.find(c => c.id === ch)?.name : null;
@@ -253,6 +255,8 @@ export function makePicks(channel, focus) {
     const context = `WHO WE ARE
 ${profiles.length ? profiles.join('\n') : 'An Indian tech YouTube channel network (phones, laptops, gadgets, buying guides; audience in India). No detailed profile given.'}
 ${name ? `These picks are for the channel "${name}" only.` : `Our channels: ${own.map(c => c.name).join(', ')}.`}
+${reg ? `AUDIENCE: ${reg.audience}
+Every topic must suit this regional audience. Write "topic" as the search phrase they actually type (usually with "${reg.keyword}" added) and write titles in Tenglish (Telugu in Roman letters mixed with English), with "Telugu" in the title. Prefer products, prices, stores, sales and events relevant to ${reg.label}.` : ''}
 
 WHAT WORKS FOR US (last 12 months, median outlier score; 1x = usual, higher is better)
 By format: ${s.byFormat.join('; ') || 'not enough data'}
@@ -276,7 +280,7 @@ ${votes.length ? votes.map(f => `${f.vote === 'up' ? '👍' : f.vote === 'down' 
 SIGNALS RIGHT NOW
 Competitor videos taking off (last 45 days; x = times their channel's usual views): ${JSON.stringify(s.rivals)}
 Google Trending now in India, Technology & Shopping: ${JSON.stringify(trends)}
-${nt.length ? `Google Trends, YouTube searches in India, last 3 months, for our niches (rising = growing fastest; "Breakout" = new and exploding): ${JSON.stringify(nt)}` : ''}`;
+${nt.length ? `Google Trends, YouTube searches in ${reg ? reg.label : 'India'}, last 3 months, for our niches (rising = growing fastest; "Breakout" = new and exploding): ${JSON.stringify(nt)}` : ''}`;
 
     // Step 1: wide brainstorm
     const {out: step1} = await gemini(`You are the content strategist for this YouTube channel. Using ONLY the context below, brainstorm 25 distinct candidate video topics${focus ? `, ALL of kind "${focus}"` : ''}:
@@ -321,7 +325,7 @@ ${ranking.length ? JSON.stringify(ranking.map(r => ({topic: r.topic, ...r.summar
 Answer with JSON only:
 {"picks": [{
   "topic": "a short YouTube search phrase, lowercase, e.g. 'best phone under 30000'",
-  "title": "a strong working title in English",
+  "title": "a strong working title in ${reg ? `Tenglish (Telugu in Roman letters + English), with Telugu in it` : `English`}",
   "why": "2-3 sentences: why this, why now, why it fits US (refer to what works for us and the ranking)",
   "new_because": "one sentence: what this video does that the current top-ranking videos and our past videos don't",
   "evidence": ["each item cites a specific signal or fact above, e.g. a competitor video title with its x and views, a trend with its volume, or our own result"],

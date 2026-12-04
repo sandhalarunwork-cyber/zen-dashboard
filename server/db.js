@@ -173,7 +173,8 @@ for (const sql of [
 export const OWN = [
   {path: '@techum', name: 'Techum', color: '#ff5c57'},
   {path: '@10tech_official', name: '10 Tech', color: '#4c9dff'},
-  {path: '@tentechhome', name: 'Ten Tech Home', color: '#3ccf8e'}
+  {path: '@tentechhome', name: 'Ten Tech Home', color: '#3ccf8e'},
+  {path: '@techumtelugu', name: 'Techum Telugu', color: '#f5c542'}   // Telugu audience: see server/locale.js
 ];
 const insertOwn = db.prepare(`INSERT OR IGNORE INTO channels (path, kind, name, color, position) VALUES (?, 'own', ?, ?, ?)`);
 OWN.forEach((c, i) => insertOwn.run(c.path, c.name, c.color, i));

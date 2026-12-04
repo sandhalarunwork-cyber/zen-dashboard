@@ -2,6 +2,7 @@
 // reasons from real numbers instead of guessing. Needs GEMINI_API_KEY in .env (optional GEMINI_MODEL).
 // The key is only ever sent in a request header to Google. Part of topic-research: see RESEARCH.md.
 import {score, angles, clean} from './research.js';
+import {regionOf} from './locale.js';
 
 const MODEL = () => process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 // Tried in order when a model is busy (503/429) or too slow. Google's newest models are often overloaded.
@@ -31,7 +32,7 @@ export async function gemini(prompt) {
   throw Object.assign(new Error(last?.name === 'TimeoutError' ? 'Gemini is too slow right now. Try again in a few minutes.' : last.message), {status: 503});
 }
 
-const LANG = {english: 'English', hinglish: 'Hinglish (Hindi written in Roman letters, mixed with English, the way Indian tech YouTubers title videos)', hindi: 'Hindi (Devanagari)'};
+const LANG = {english: 'English', hinglish: 'Hinglish (Hindi written in Roman letters, mixed with English, the way Indian tech YouTubers title videos)', hindi: 'Hindi (Devanagari)', telugu: 'Tenglish (Telugu written in Roman letters, mixed with English, the way Telugu tech YouTubers title videos, usually with "Telugu" in the title for search)', 'telugu-script': 'Telugu script mixed with English tech terms (e.g. product names and prices stay in English)'};
 
 export async function brief(q, geo = 'IN', {lang = 'english', fresh = false, coverage = []} = {}) {
   q = clean(q);
@@ -42,7 +43,7 @@ export async function brief(q, geo = 'IN', {lang = 'english', fresh = false, cov
 
   const [card, ang] = await Promise.all([score(q, geo), angles(q, geo).catch(() => null)]);
   const facts = {
-    topic: q, country: 'India',
+    topic: q, country: 'India', ...(regionOf(geo) ? {region: regionOf(geo).label, audience: regionOf(geo).audience} : {}),
     score: card.total, verdict: card.verdict, parts: card.parts.map(p => `${p.label}: ${p.value}/100 (${p.note})`),
     rising_searches: card.related.rising.slice(0, 10).map(r => `${r.query} ${r.value}`),
     top_ranking_videos: card.results.slice(0, 12).map(v => `"${v.title}" by ${v.channel}, ${v.views ?? '?'} views, ${v.age ?? 'age unknown'}`),
@@ -50,7 +51,7 @@ export async function brief(q, geo = 'IN', {lang = 'english', fresh = false, cov
     title_style: ang?.style ?? null, viewer_questions: ang?.questions.slice(0, 12) ?? [],
     already_made_by_us_or_competitors: coverage.slice(0, 8).map(v => `"${v.title}" (${v.kind === 'own' ? 'our channel ' : 'competitor '}${v.name}, ${v.views} views)`),
   };
-  const prompt = `You are a YouTube content strategist for an Indian tech channel (laptops, phones, gadgets, buying guides).
+  const prompt = `You are a YouTube content strategist for an Indian tech channel (laptops, phones, gadgets, buying guides)${regionOf(geo) ? `, made for the ${regionOf(geo).label} audience (see "audience" in the data)` : ''}.
 Using ONLY the research data below (real YouTube search results and Google Trends for India), write a brief for a new video on this topic.
 Be specific and practical. Do not invent statistics; refer to the data when you justify something.
 Write video titles, hooks, Shorts ideas and thumbnail text in ${LANG[lang]}. Write everything else in plain English.

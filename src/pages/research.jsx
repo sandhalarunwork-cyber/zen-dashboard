@@ -22,13 +22,15 @@ async function get(kind, params) {
 
 const SOURCES = {'autocomplete': 'YouTube autocomplete', 'trends-rising': 'Trends rising', 'trends-top': 'Trends top', 'trending-now': 'Trending now'};
 const TAGS = {'autocomplete': 'Search', 'trends-rising': 'Rising', 'trends-top': 'Trends', 'trending-now': 'Today'};
-const GEO = 'IN';   // research is limited to India
+// Research region: all of India, or the Telugu states (Techum Telugu; see server/locale.js).
+const REGIONS = [['IN', 'India'], ['IN-TE', 'Telugu states']];
 const thumb = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const tone = v => v >= 70 ? 'var(--up)' : v >= 45 ? '#ffb340' : 'var(--down)';
 
 export function ResearchPage({own = [], onOpen}) {
   const [s, setS] = usePref('research', {seed: 'laptop under 50000', geo: 'IN', pick: null, recent: []});
   const tab = s.tab ?? 'picks', cmp = s.compare ?? [];
+  const GEO = REGIONS.some(([k]) => k === s.geo) ? s.geo : 'IN';
   const [saved, setSaved] = useState(null), [savedErr, setSavedErr] = useState(null);
   useEffect(() => { api('/api/research/saved').then(setSaved, e => setSavedErr(e.message)); }, []);
   const savedOf = (q, geo) => saved?.find(x => x.q === q && x.geo === geo);
@@ -68,7 +70,7 @@ export function ResearchPage({own = [], onOpen}) {
     {tabs}
     <form className="rs-search" onSubmit={e => { e.preventDefault(); run(seed); }}>
       <input value={seed} onChange={e => setSeed(e.target.value)} placeholder="Start with a topic, e.g. laptop under 50000" aria-label="Topic"/>
-      <span className="muted small rs-geo">India</span>
+      <select className="rs-geo" aria-label="Region" value={GEO} onChange={e => set({geo: e.target.value})}>{REGIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <button className="btn primary" disabled={loading}>{loading ? <><span className="spinner"/>Researching</> : 'Find ideas'}</button>
     </form>
     {s.recent.length > 1 && <div className="rs-recent"><span className="muted small">Recent</span>{s.recent.map(r => <button key={r} className="gt-cat" aria-pressed={r === s.seed} onClick={() => run(r)}>{r}</button>)}</div>}
@@ -175,7 +177,7 @@ function Scorecard({q, geo, onPick, saved, onSave, onUnsave, inCompare, onCompar
       <div className="gt-head"><h2>What ranks now</h2><span className="muted small">top {d.results.length} on YouTube</span></div>
       <div className="rs-vids">{d.results.slice(0, 10).map(v => <Video key={v.id} v={v}/>)}</div>
     </section>
-    <Brief q={d.q} saved={saved} onSaveBrief={b => onSave(d, b)}/>
+    <Brief q={d.q} geo={geo} saved={saved} onSaveBrief={b => onSave(d, b)}/>
     {showAngles && <Angles q={d.q} geo={geo} onPick={onPick}/>}
     {d.coverage && <section className="card">
       <div className="gt-head"><h2>Already covered</h2><span className="muted small">your channels and competitors</span></div>
@@ -328,10 +330,11 @@ function Compare({topics, geo, onRemove, onOpen}) {
 }
 
 // ---------- AI brief (Gemini; nodes only) ----------
-const LANGS = [['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'Hindi']];
+const LANGS = [['english', 'English'], ['hinglish', 'Hinglish'], ['hindi', 'Hindi'], ['telugu', 'Tenglish'], ['telugu-script', 'Telugu']];
 const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Copied'), () => {});
-function Brief({q, saved, onSaveBrief}) {
-  const [lang, setLang] = usePref('researchLang', 'hinglish');
+function Brief({q, geo = 'IN', saved, onSaveBrief}) {
+  const [pref, setLang] = usePref('researchLang', 'hinglish');
+  const lang = geo === 'IN-TE' && !pref.startsWith('telugu') ? 'telugu' : pref;   // Telugu states: titles in Tenglish unless Telugu script is chosen
   const [state, setState] = useState({}), [secs, setSecs] = useState(0);
   // a brief kept with the saved idea shows straight away (no new Gemini call)
   const b = state.q === q && state.lang === lang && state.data ? state.data : !(state.busy && state.q === q) && saved?.brief?.q === q ? saved.brief : null, busy = state.busy && state.q === q;
@@ -339,7 +342,7 @@ function Brief({q, saved, onSaveBrief}) {
   useEffect(() => { if (!busy) return; const t0 = Date.now(), t = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(t); }, [busy]);
   const run = fresh => {
     setState({q, lang, busy: true}); setSecs(0);
-    api('/api/research/brief', {method: 'POST', body: JSON.stringify({q, lang, fresh})})
+    api('/api/research/brief', {method: 'POST', body: JSON.stringify({q, lang, fresh, geo})})
       .then(data => { setState({q, lang, data}); if (saved) onSaveBrief?.(data); }, e => setState({q, lang, error: e.message}));   // idea already saved: keep the new brief with it
   };
   const err = state.q === q && state.lang === lang ? state.error : null;
