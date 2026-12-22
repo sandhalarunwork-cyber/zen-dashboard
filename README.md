@@ -45,7 +45,9 @@ The **Topics calendar** page looks up your topic names in the team's content cal
 3. Open it → **Keys → Add key → JSON**. Save the file as `data/google-service-account.json` (git-ignored; or set `GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`). Restart the dashboard.
 4. Share the sheet with the service account's email (shown on the page) as **Viewer**, then paste the sheet link on the page and press **Connect**.
 
-Every node that might run the sync needs the key file. Without it, an `.xlsx` download can still be uploaded by hand.
+Every machine that runs the dashboard needs its own copy of the key file: it is never committed. The sheet link, sheet rules and topics are kept in the database, so a machine using the same `DATABASE_URL` picks them up as they are.
+
+Then open **Topics calendar → Sheet rules** for each channel: pick its tab(s), check the columns it found, add conditions (for example **Category doesn't contain short**) and save.
 
 ## Discord & Slack alerts
 Open **Settings** in the sidebar, paste a Discord or Slack incoming-webhook URL, save, and press **Send test**. You can pause each one and pick which alert types it receives. URLs are stored in `data/dashboard.db` and only shown masked. (`DISCORD_WEBHOOK_URL` still works as a fallback when nothing is saved.)
